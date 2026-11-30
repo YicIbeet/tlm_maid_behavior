@@ -1,0 +1,32 @@
+# eclipse
+bin
+*.launch
+.settings
+.metadata
+.classpath
+.project
+
+# idea
+out
+*.ipr
+*.iws
+*.iml
+.idea
+
+# gradle
+build
+.gradle
+.gradle-home
+
+# other
+eclipse
+run
+runs
+run-data
+repo
+
+# local sandbox / artifacts
+__pycache__/
+dist/
+libs/
+backup/*

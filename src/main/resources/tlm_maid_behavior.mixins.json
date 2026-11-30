@@ -1,0 +1,40 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "org.ibeet.tlmmaidbehavior.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "MaidFollowOwnerTaskMixin",
+    "MaidPickupEntitiesTaskMixin",
+    "MaidWorkMealTaskMixin",
+    "MaidHealSelfTaskMixin",
+    "MealStopGuardMixin",
+    "MealCompleteMixin",
+    "EntityMaidArrowInvoker",
+    "EntityMaidPickupMixin",
+    "EntityMaidProjectileMixin",
+    "EntityMaidHiddenAmmoMixin",
+    "EntityMaidExtraHandMixin",
+    "LivingEntityAccessor",
+    "LivingEntityUpdatingUsingItemMixin",
+    "AmmoPreferenceMixin",
+    "TaskBowAttackAmmoMixin",
+    "EntityMaidXpPickupMixin",
+    "FixedProjectileSpeedMixin",
+    "ProjectileFixedSpeedMixin",
+    "DanmakuSpeedMixin",
+    "TridentChargeTimeMixin"
+  ],
+  "client": [
+    "client.AnimationManagerMixin",
+    "client.ConditionalSwingMixin",
+    "client.ConditionalUseMixin",
+    "client.GeckoLayerMaidHeldMixin",
+    "client.InnerClassifyMixin",
+    "client.LayerMaidHeldItemMixin",
+    "client.YsmUseResolverMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

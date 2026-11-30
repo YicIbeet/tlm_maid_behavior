@@ -1,0 +1,41 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="${mod_authors}"
+description='''${mod_description}'''
+
+[[dependencies.${mod_id}]]
+    modId="neoforge"
+    type="required"
+    versionRange="${neo_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    type="required"
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+# Touhou Little Maid: required on both sides -- the whole mod is its addon.
+# 1.0.0 removed the five vanilla task overrides; 1.0.1 adds backpack-only pickup and
+# work/heal meal return; 1.2.x adds the combat pickup gate and follow-mode chain pickup;
+# 1.3.x adds hidden ammo / infinite arrows, combat retreat, the meal lock and the follow /
+# pickup gates. Our own task UIDs remain.
+[[dependencies.${mod_id}]]
+    modId="touhou_little_maid"
+    type="required"
+    versionRange="[1.5.3,)"
+    ordering="AFTER"
+    side="BOTH"
+
+# Behaviour mixins: follow gate, pickup gate, meal lock / meals and the ammo paths.
+# All injections use require = 0, so a TLM signature change degrades instead of crashing.
+[[mixins]]
+    config="tlm_maid_behavior.mixins.json"

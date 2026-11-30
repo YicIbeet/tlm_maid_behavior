@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "tlm_maid_behavior:item/smart_combat_icon"
+  }
+}

@@ -1,0 +1,61 @@
+plugins {
+    id 'java-library'
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    // mod_id, resource namespace and jar base name are all tlm_maid_behavior.
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+// Compile classpath -- no NeoGradle plugin on purpose:
+//   maven.neoforged.net is unreachable on this machine, so NG's recompile task would
+//   hang trying to fetch FML/AT/mergetool artifacts. We compile straight against the
+//   nfrt "joined" output instead:
+//     libs/neoforge-21.1.233-joined.jar          = MC + NeoForge, official mappings
+//     libs/touhoulittlemaid-1.5.3-...-mc1.21.1.jar = TLM (runtime-provided, compile only)
+//     libs/mixin-0.8.5.jar                       = Mixin (for the follow-gate mixin)
+//     libs/mc/*.jar                              = FML bus/loader, Brigadier, DFU, Gson,
+//                                                  SLF4J, annotations, dist marker API
+// libs/ is gitignored; refresh commands live in README.md.
+dependencies {
+    compileOnly fileTree(dir: 'libs', include: ['*.jar', 'mc/*.jar'])
+}
+
+tasks.withType(ProcessResources).configureEach {
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            neo_version_range      : neo_version_range,
+            loader_version_range   : loader_version_range,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+            mod_authors            : mod_authors,
+            mod_description        : mod_description
+    ]
+    inputs.properties replaceProperties
+
+    filesMatching(['META-INF/neoforge.mods.toml']) {
+        expand replaceProperties
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+jar {
+    manifest {
+        attributes(
+                'Implementation-Title': mod_name,
+                'Implementation-Version': mod_version
+        )
+    }
+}
