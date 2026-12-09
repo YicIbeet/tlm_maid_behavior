@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""tlm_maid_behavior 离线自检（1.10.7 显示名称；不开游戏）。
+"""tlm_maid_behavior 离线自检（1.10.8 中文名；不开游戏）。
 
 1.8.2 的变化（用户 2026-11-06 实机2 反馈：再生结束后没继续扔，给真药后才扔）：
   - 根因：`findFriend` 用 `findThrowable(...) == null` 过滤候选人，只剩垃圾时永远选不到友方；
@@ -423,7 +423,7 @@ def main():
 
     # 1-6 工程属性
     check("1  mod_id = tlm_maid_behavior", props.get("mod_id") == "tlm_maid_behavior", props.get("mod_id"))
-    check("2  mod_version = 1.10.7", props.get("mod_version") == "1.10.7", props.get("mod_version"))
+    check("2  mod_version = 1.10.8", props.get("mod_version") == "1.10.8", props.get("mod_version"))
     check("3  mod_name = TLM Maid Behavior", props.get("mod_name") == "TLM Maid Behavior", props.get("mod_name"))
     check("4  group = org.ibeet.tlmmaidbehavior",
           props.get("mod_group_id") == "org.ibeet.tlmmaidbehavior", props.get("mod_group_id"))
@@ -890,8 +890,8 @@ def main():
           and 'define("owner_scan", true)' not in cfg
           and 'defineInRange("chain_ticks", 60, 0, 200)' not in cfg
           and "PICKUP_OWNER_SCAN" not in cfg)
-    check("70q mod_description 使用 1.10.5 新文案",
-          "女仆行为增强" in mod_desc
+    check("70q mod_description 使用 1.10.8 文案",
+          "车万女仆：战斗狂潮" in mod_desc
           and "Maid Behavior Enhanced" in mod_desc)
 
     # 70r-70t 1.2.1 战斗拾取门控（只拦主动去捡、只拦跟随模式）
@@ -1820,7 +1820,7 @@ def main():
     sections = ("general", "pickup", "general_combat", "smart_combat",
                 "combat_retreat", "meal", "potion", "debug")
     check("71ap 1.10.5：模组介绍 + 8 section tooltip + 旧 section 注释已换",
-          "女仆行为增强" in mod_desc
+          "车万女仆：战斗狂潮" in mod_desc
           and "Maid Behavior Enhanced" in mod_desc
           and all(f"config.tlm_maid_behavior.{s}.tooltip" in lang_zh
                   and f"config.tlm_maid_behavior.{s}.tooltip" in lang_en
@@ -1914,7 +1914,7 @@ def main():
           and release_json.get("jar") == f"build/libs/tlm_maid_behavior-{props.get('mod_version')}.jar")
     check("72 已知问题记录 1.0.1 食物归还",
           "问题 3" in known_issues and "1.0.1" in known_issues)
-    check("73 状态页有 1.1.0 ~ 1.10.7 记录",
+    check("73 状态页有 1.1.0 ~ 1.10.8 记录",
           "1.1.0" in current_state and "1.1.1" in current_state
           and "1.1.2" in current_state and "1.2.0" in current_state
           and "1.2.1" in current_state and "1.2.2" in current_state
@@ -1958,14 +1958,15 @@ def main():
           and "1.10.2" in current_state
           and "1.10.5" in current_state
           and "1.10.6" in current_state
-          and "1.10.7" in current_state)
+          and "1.10.7" in current_state
+          and "1.10.8" in current_state)
     check("74 需求文档已声明覆盖层删除", "覆盖层" in read(ROOT / "docs" / "需求文档.md"))
 
     jars = sorted((ROOT / "build" / "libs").glob("tlm_maid_behavior-*.jar"))
     if not jars:
         check("75 jar 已构建且含新类（未构建，跳过）", True, "skip")
         check("76 jar 不含已删除类（未构建，跳过）", True, "skip")
-        check("77 jar 名为 tlm_maid_behavior-1.10.7（未构建，跳过）", True, "skip")
+        check("77 jar 名为 tlm_maid_behavior-1.10.8（未构建，跳过）", True, "skip")
         check("78 jar 内 toml 已展开（未构建，跳过）", True, "skip")
     else:
         jar = jars[-1]
@@ -2133,18 +2134,19 @@ def main():
         check("76 jar 不含已删除类", not present, ",".join(present))
         check("76b jar 不含 Cloth 类（compileOnly）",
               not any(n.startswith("me/shedaniel/") for n in names))
-        check("77 jar 名为 tlm_maid_behavior-1.10.7",
-              jar.name == "tlm_maid_behavior-1.10.7.jar", jar.name)
+        check("77 jar 名为 tlm_maid_behavior-1.10.8",
+              jar.name == "tlm_maid_behavior-1.10.8.jar", jar.name)
         built_toml = zf.read("META-INF/neoforge.mods.toml").decode("utf-8")
-        check("78 jar 内 toml 已展开且版本 1.10.7",
+        check("78 jar 内 toml 已展开且版本 1.10.8",
               "${" not in built_toml
               and 'modId="tlm_maid_behavior"' in built_toml
-              and 'version="1.10.7"' in built_toml
-              and "女仆行为增强" in built_toml
+              and 'version="1.10.8"' in built_toml
+              and "车万女仆：战斗狂潮" in built_toml
               and "Maid Behavior Enhanced" in built_toml)
-        check("79 1.10.7：Mods 显示名称 = TLM Maid Behavior",
+        check("79 1.10.8：Mods 显示名称 = TLM Maid Behavior / 中文名 = 车万女仆：战斗狂潮",
               props.get("mod_name") == "TLM Maid Behavior"
-              and 'displayName="TLM Maid Behavior"' in built_toml)
+              and 'displayName="TLM Maid Behavior"' in built_toml
+              and lang_zh.get("config.tlm_maid_behavior.title") == "车万女仆：战斗狂潮")
 
     print()
     print(f"结果：{passed} PASS / {failed} FAIL（共 {passed + failed} 项）")

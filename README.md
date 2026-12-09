@@ -1,6 +1,6 @@
-# tlm_maid_behavior · 女仆行为增强
+# tlm_maid_behavior · 车万女仆：战斗狂潮
 
-Touhou Little Maid（车万女仆）1.21.1 / NeoForge 的附属模组。
+Touhou Little Maid（车万女仆）1.21.1 / NeoForge 的附属模组。发布名 **TLM Maid Behavior**，中文名 **车万女仆：战斗狂潮**。
 
 **1.0.0 起不再覆盖 TLM 的 5 个战斗任务**：`attack` / `ranged_attack` / `crossbow_attack` /
 `danmaku_attack` / `trident_attack` 全部回到 TLM 原版行为。本模组现在只提供：

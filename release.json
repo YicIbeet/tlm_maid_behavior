@@ -2,14 +2,14 @@
   "mod_id": "tlm_maid_behavior",
   "dir_name": "tlm_maid_behavior",
   "display_name": "TLM Maid Behavior",
-  "display_name_zh": "女仆行为增强",
-  "version": "1.10.7",
+  "display_name_zh": "车万女仆：战斗狂潮",
+  "version": "1.10.8",
   "license": "MIT",
   "dependencies": {
     "minecraft": "[1.21.1,1.22)",
     "neoforge": "[21.1.244,)"
   },
-  "jar": "build/libs/tlm_maid_behavior-1.10.7.jar",
+  "jar": "build/libs/tlm_maid_behavior-1.10.8.jar",
   "summary": [
     "为车万女仆新增「通用战斗」与「智能战斗」两种工作，并保留原有的跟随、拾取、吃饭与药水行为。",
     "通用战斗：警卫式索敌、主人助战、分武器站位、副手盾、友军弹道检查。",
@@ -19,11 +19,12 @@
     "跟随模式连锁拾取；拾取只进背包、食物归还。",
     "1.10.6：配置页枚举值中英译名、Cloth 分类页章节说明、三个列表非法条目红字提示、自动页节标题显示模组名。",
     "1.10.7：Mods 列表显示名称改为「TLM Maid Behavior」。",
+    "1.10.8：中文名改为「车万女仆：战斗狂潮」（发布标题 / 配置页标题 / 中文介绍）。",
     "配置页支持 Cloth Config（可选）；配置键 / 默认值 / 文件格式不变。",
     "依赖车万女仆 1.5.3 或更高；客户端与服务端都要安装。"
   ],
   "include": [
-    "build/libs/tlm_maid_behavior-1.10.7.jar",
+    "build/libs/tlm_maid_behavior-1.10.8.jar",
     "docs_release/安装说明.md"
   ],
   "exclude": [
