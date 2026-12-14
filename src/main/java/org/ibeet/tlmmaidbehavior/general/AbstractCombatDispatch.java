@@ -116,6 +116,16 @@ public abstract class AbstractCombatDispatch extends Behavior<EntityMaid> implem
     protected void onConfigReload(EntityMaid maid) {
     }
 
+    /**
+     * 1.10.10: called at the very start of every tick, before the {@code paused} check. A
+     * subclass may return false to hold the dispatch for this tick (Smart Combat uses it while a
+     * post-retreat meal / potion is still in use, so the melee position task cannot close the
+     * distance before the one-shot weapon re-plan).
+     */
+    protected boolean beforeTick(EntityMaid maid) {
+        return true;
+    }
+
     protected abstract void onShieldTaken(EntityMaid maid);
 
     // ---------------------------------------------------------------- lifecycle
@@ -152,6 +162,9 @@ public abstract class AbstractCombatDispatch extends Behavior<EntityMaid> implem
 
     @Override
     protected final void tick(ServerLevel level, EntityMaid maid, long gameTime) {
+        if (!beforeTick(maid)) {
+            return;
+        }
         if (paused(maid)) {
             return;
         }

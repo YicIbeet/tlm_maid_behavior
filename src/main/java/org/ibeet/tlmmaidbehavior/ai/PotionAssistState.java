@@ -67,6 +67,13 @@ public final class PotionAssistState {
         stop(maid);
     }
 
+    /** 1.10.9: server stopped, so every record belongs to an unloaded level. */
+    public static int clearAll() {
+        int cleared = ACTIVE.size();
+        ACTIVE.clear();
+        return cleared;
+    }
+
     private record Assist(UUID target, long startTick) {
     }
 }

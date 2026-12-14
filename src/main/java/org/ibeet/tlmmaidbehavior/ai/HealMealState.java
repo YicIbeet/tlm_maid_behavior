@@ -65,4 +65,11 @@ public final class HealMealState {
         }
         ACTIVE.remove(maid.getUUID());
     }
+
+    /** 1.10.9: server stopped, so no record may leak into the next world. */
+    public static int clearAll() {
+        int cleared = ACTIVE.size();
+        ACTIVE.clear();
+        return cleared;
+    }
 }

@@ -15,6 +15,7 @@
     "EntityMaidProjectileMixin",
     "EntityMaidHiddenAmmoMixin",
     "EntityMaidExtraHandMixin",
+    "EntityMaidTeleportMixin",
     "LivingEntityAccessor",
     "LivingEntityUpdatingUsingItemMixin",
     "AmmoPreferenceMixin",

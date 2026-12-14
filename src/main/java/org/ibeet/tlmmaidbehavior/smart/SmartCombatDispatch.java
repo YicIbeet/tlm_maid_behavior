@@ -7,11 +7,17 @@ import java.util.function.BiPredicate;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.behavior.BehaviorControl;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
 import org.ibeet.tlmmaidbehavior.MaidBehaviorMod;
+import org.ibeet.tlmmaidbehavior.ai.ExtraHandState;
+import org.ibeet.tlmmaidbehavior.ai.MaidFood;
+import org.ibeet.tlmmaidbehavior.ai.MealLockState;
+import org.ibeet.tlmmaidbehavior.ai.PotionAssistState;
 import org.ibeet.tlmmaidbehavior.config.MaidBehaviorConfig;
 import org.ibeet.tlmmaidbehavior.general.AbstractCombatDispatch;
+import org.ibeet.tlmmaidbehavior.general.CombatRetreatState;
 import org.ibeet.tlmmaidbehavior.general.GeneralAutoEquip;
 import org.ibeet.tlmmaidbehavior.general.MaidFriendlyFireTask;
 import org.ibeet.tlmmaidbehavior.general.MaidGeneralClearStaleTarget;
@@ -43,6 +49,19 @@ public final class SmartCombatDispatch extends AbstractCombatDispatch {
     private int shieldRescan;
     private boolean hadTarget;
     private int chargedSince = -1;
+    // 1.10.10: a retreat that just ended gets exactly one weapon re-plan, held until any meal /
+    // potion still in use finishes. These are instance fields, not a static per-UUID map, so they
+    // cannot leak across worlds (see the 1.10.9 state cleanup).
+    // 1.10.11: the same pending wait also covers a TLM follow teleport; the one-shot is not
+    // consumed while ATTACK_TARGET is empty, and waits at most 200 ticks for a target to appear.
+    private static final int REPLAN_TARGET_WAIT_TICKS = 200;
+    private boolean retreatWasActive;
+    private boolean postRetreatReplan;
+    private boolean postTeleportReplan;
+    private boolean postRetreatWaitLogged;
+    private boolean postTeleportWaitLogged;
+    private boolean postReplanTargetWaitLogged;
+    private int replanTargetSince = -1;
     // 1.9.3: config values read once per enter instead of 2~4 ConfigValue#get() per tick.
     private int weaponRecheckTicks = 5;
     private int shieldReturnTicks;
@@ -92,6 +111,13 @@ public final class SmartCombatDispatch extends AbstractCombatDispatch {
         this.shieldRescan = 0;
         this.chargedSince = -1;
         this.hadTarget = false;
+        this.retreatWasActive = false;
+        this.postRetreatReplan = false;
+        this.postTeleportReplan = false;
+        this.postRetreatWaitLogged = false;
+        this.postTeleportWaitLogged = false;
+        this.postReplanTargetWaitLogged = false;
+        this.replanTargetSince = -1;
         this.plan = SmartWeaponPlan.NONE;
     }
 
@@ -105,6 +131,123 @@ public final class SmartCombatDispatch extends AbstractCombatDispatch {
     protected void onExit(EntityMaid maid) {
         this.plan = SmartWeaponPlan.NONE;
         this.chargedSince = -1;
+        this.retreatWasActive = false;
+        this.postRetreatReplan = false;
+        this.postTeleportReplan = false;
+        this.postRetreatWaitLogged = false;
+        this.postTeleportWaitLogged = false;
+        this.postReplanTargetWaitLogged = false;
+        this.replanTargetSince = -1;
+    }
+
+    /**
+     * 1.10.11: a TLM follow teleport changes the distance to the monster, so ask for one weapon
+     * re-plan. Called from {@code EntityMaid#teleportToOwner} via the registry.
+     */
+    public void requestTeleportReplan() {
+        this.postTeleportReplan = true;
+        this.postTeleportWaitLogged = false;
+        this.replanTargetSince = -1;
+        this.postReplanTargetWaitLogged = false;
+    }
+
+    /**
+     * 1.10.10/1.10.11: hold the dispatch after a retreat / teleport until a meal / potion that is
+     * still in use has finished, then force exactly one weapon re-plan once ATTACK_TARGET exists.
+     * Without the hold the melee position task could start walking in during a 32-tick potion
+     * drink and close the distance before the re-plan. 1.10.11 also stops consuming the one-shot
+     * while ATTACK_TARGET is empty (retreat clears it) and waits at most 200 ticks for a target.
+     */
+    @Override
+    protected boolean beforeTick(EntityMaid maid) {
+        boolean retreating = CombatRetreatState.isActive(maid);
+        if (this.retreatWasActive && !retreating) {
+            this.postRetreatReplan = true;
+            this.postRetreatWaitLogged = false;
+            this.replanTargetSince = -1;
+            this.postReplanTargetWaitLogged = false;
+        }
+        this.retreatWasActive = retreating;
+
+        if (!this.postRetreatReplan && !this.postTeleportReplan) {
+            return true;
+        }
+        if (isReplanConsuming(maid)) {
+            this.replanTargetSince = -1;
+            if (this.postRetreatReplan && !this.postRetreatWaitLogged) {
+                this.postRetreatWaitLogged = true;
+                debug("smart post-retreat wait item={} tick={}",
+                        maid.getUseItem().isEmpty() ? "-" : maid.getUseItem().getItem(),
+                        maid.tickCount);
+            }
+            if (this.postTeleportReplan && !this.postTeleportWaitLogged) {
+                this.postTeleportWaitLogged = true;
+                debug("smart post-teleport wait item={} tick={}",
+                        maid.getUseItem().isEmpty() ? "-" : maid.getUseItem().getItem(),
+                        maid.tickCount);
+            }
+            return false;
+        }
+
+        LivingEntity target = maid.getBrain()
+                .getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null);
+        if (target == null) {
+            // Do not consume the one-shot while the retreat has left ATTACK_TARGET empty. Let the
+            // tick run so the target manager can re-acquire, and wait at most 200 ticks for it.
+            if (this.replanTargetSince < 0) {
+                this.replanTargetSince = maid.tickCount;
+            }
+            if (maid.tickCount - this.replanTargetSince > REPLAN_TARGET_WAIT_TICKS) {
+                if (this.postRetreatReplan) {
+                    debug("smart post-retreat replan expired tick={}", maid.tickCount);
+                }
+                if (this.postTeleportReplan) {
+                    debug("smart post-teleport replan expired tick={}", maid.tickCount);
+                }
+                this.postRetreatReplan = false;
+                this.postTeleportReplan = false;
+                this.replanTargetSince = -1;
+                this.postReplanTargetWaitLogged = false;
+                return true;
+            }
+            if (!this.postReplanTargetWaitLogged) {
+                this.postReplanTargetWaitLogged = true;
+                if (this.postRetreatReplan) {
+                    debug("smart post-retreat wait-target tick={}", maid.tickCount);
+                }
+                if (this.postTeleportReplan) {
+                    debug("smart post-teleport wait-target tick={}", maid.tickCount);
+                }
+            }
+            return true;
+        }
+
+        boolean retreat = this.postRetreatReplan;
+        boolean teleport = this.postTeleportReplan;
+        this.postRetreatReplan = false;
+        this.postTeleportReplan = false;
+        this.replanTargetSince = -1;
+        this.postReplanTargetWaitLogged = false;
+        this.weaponDirty = true;
+        String dist = String.format("%.2f", maid.distanceTo(target));
+        if (retreat) {
+            debug("smart post-retreat replan dist={} tick={}", dist, maid.tickCount);
+        }
+        if (teleport) {
+            debug("smart post-teleport replan dist={} tick={}", dist, maid.tickCount);
+        }
+        return true;
+    }
+
+    /** Food / potion use that must finish before a post-retreat / post-teleport one-shot. */
+    private static boolean isReplanConsuming(EntityMaid maid) {
+        if (ExtraHandState.isActive(maid)) {
+            return true;
+        }
+        if (maid.isUsingItem() && MaidFood.isFood(maid, maid.getUseItem())) {
+            return true;
+        }
+        return MealLockState.isActive(maid) || PotionAssistState.isActive(maid);
     }
 
     @Override

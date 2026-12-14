@@ -3,13 +3,13 @@
   "dir_name": "tlm_maid_behavior",
   "display_name": "TLM Maid Behavior",
   "display_name_zh": "车万女仆：战斗狂潮",
-  "version": "1.10.8",
+  "version": "1.10.11",
   "license": "MIT",
   "dependencies": {
     "minecraft": "[1.21.1,1.22)",
     "neoforge": "[21.1.244,)"
   },
-  "jar": "build/libs/tlm_maid_behavior-1.10.8.jar",
+  "jar": "build/libs/tlm_maid_behavior-1.10.11.jar",
   "summary": [
     "为车万女仆新增「通用战斗」与「智能战斗」两种工作，并保留原有的跟随、拾取、吃饭与药水行为。",
     "通用战斗：警卫式索敌、主人助战、分武器站位、副手盾、友军弹道检查。",
@@ -20,11 +20,14 @@
     "1.10.6：配置页枚举值中英译名、Cloth 分类页章节说明、三个列表非法条目红字提示、自动页节标题显示模组名。",
     "1.10.7：Mods 列表显示名称改为「TLM Maid Behavior」。",
     "1.10.8：中文名改为「车万女仆：战斗狂潮」（发布标题 / 配置页标题 / 中文介绍）。",
+    "1.10.9：修复「退回标题再进世界」后战斗撤退状态残留导致的站桩（不索敌 / 不攻击 / 不跟随 / 不拾取）。",
+    "1.10.10：战斗撤退结束且吃饭 / 药水用完后，重新判定一次武器（距离够远会切回远程）。",
+    "1.10.11：撤退后目标为空时不再空放重算（等目标 / 200 tick 超时）；TLM 跟随传送成功后也补一次武器判定。",
     "配置页支持 Cloth Config（可选）；配置键 / 默认值 / 文件格式不变。",
     "依赖车万女仆 1.5.3 或更高；客户端与服务端都要安装。"
   ],
   "include": [
-    "build/libs/tlm_maid_behavior-1.10.8.jar",
+    "build/libs/tlm_maid_behavior-1.10.11.jar",
     "docs_release/安装说明.md"
   ],
   "exclude": [

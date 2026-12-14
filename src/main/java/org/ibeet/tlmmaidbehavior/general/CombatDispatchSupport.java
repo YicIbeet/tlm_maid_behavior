@@ -134,6 +134,7 @@ public final class CombatDispatchSupport {
         }
         if (lastTarget == null
                 || !lastTarget.isAlive()
+                || lastTarget.level() != maid.level()
                 || !maid.canAttack(lastTarget)
                 || maid.tickCount - lastTargetTick > 100
                 || maid.distanceTo(lastTarget) > 64.0F

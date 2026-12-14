@@ -18,6 +18,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import org.ibeet.tlmmaidbehavior.ai.BorrowReturnState;
 import org.ibeet.tlmmaidbehavior.ai.AmmoCache;
 import org.ibeet.tlmmaidbehavior.ai.ExtraHandMeal;
@@ -28,9 +29,11 @@ import org.ibeet.tlmmaidbehavior.ai.MaidTargetTracker;
 import org.ibeet.tlmmaidbehavior.ai.MealLockState;
 import org.ibeet.tlmmaidbehavior.ai.OwnerAssistTracker;
 import org.ibeet.tlmmaidbehavior.ai.PickupChainState;
+import org.ibeet.tlmmaidbehavior.ai.PotionAssistState;
 import org.ibeet.tlmmaidbehavior.ai.PotionUse;
 import org.ibeet.tlmmaidbehavior.ai.TargetGiveUpMemory;
 import org.ibeet.tlmmaidbehavior.config.MaidBehaviorConfig;
+import org.ibeet.tlmmaidbehavior.general.CombatRetreatState;
 import org.ibeet.tlmmaidbehavior.general.GeneralCombatRegistry;
 import org.ibeet.tlmmaidbehavior.smart.SmartCombatRegistry;
 
@@ -196,9 +199,34 @@ public final class MaidBehaviorEvents {
         PickupChainState.tick(maid);
     }
 
+    /**
+     * 1.10.9: every per-UUID state map is static, so a "save and quit to title" -> re-enter in
+     * the same JVM would otherwise carry records into a world where the same UUID belongs to a
+     * brand-new entity. Drop the runtime latches and the dispatcher caches at the only point
+     * where the old levels are guaranteed to be gone.
+     */
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        int retreat = CombatRetreatState.clearAll();
+        int potion = PotionAssistState.clearAll();
+        int meal = MealLockState.clearAll();
+        int heal = HealMealState.clearAll();
+        int kite = HealMealKiteState.clearAll();
+        int pickup = PickupChainState.clearAll();
+        int dispatchers = GeneralCombatRegistry.clearAll() + SmartCombatRegistry.clearAll();
+        int total = retreat + potion + meal + heal + kite + pickup + dispatchers;
+        if (total > 0) {
+            MaidBehaviorMod.LOGGER.info(
+                    "[tlm_maid_behavior] state cleared on server stop: retreat={} potion={} meal={} "
+                            + "heal={} kite={} pickup={} dispatchers={}",
+                    retreat, potion, meal, heal, kite, pickup, dispatchers);
+        }
+    }
+
     @SubscribeEvent
     public static void onMaidDeath(LivingDeathEvent event) {
         if (event.getEntity() instanceof EntityMaid maid) {
+            CombatRetreatState.clear(maid);
             BorrowReturnState.forceReturn(maid, "death");
             AmmoCache.clear(maid);
             MealLockState.clear(maid);

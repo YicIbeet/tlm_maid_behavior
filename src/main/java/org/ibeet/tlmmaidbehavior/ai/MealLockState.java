@@ -167,6 +167,14 @@ public final class MealLockState {
         COMPLETING.remove(maid.getUUID());
     }
 
+    /** 1.10.9: server stopped, so no lock from the old world may pause the next one. */
+    public static int clearAll() {
+        int cleared = ACTIVE.size() + COMPLETING.size();
+        ACTIVE.clear();
+        COMPLETING.clear();
+        return cleared;
+    }
+
     /** Called from the LivingEntity#stopUsingItem guard. */
     public static boolean shouldBlockStop(EntityMaid maid) {
         if (maid.level().isClientSide()) {

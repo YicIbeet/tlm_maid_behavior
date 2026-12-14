@@ -79,6 +79,13 @@ public final class HealMealKiteState {
         remove(maid);
     }
 
+    /** 1.10.9: server stopped; drop silently instead of logging one "end" per record. */
+    public static int clearAll() {
+        int cleared = ACTIVE.size();
+        ACTIVE.clear();
+        return cleared;
+    }
+
     private static void update(Runtime runtime, EntityMaid maid) {
         LivingEntity target = maid.getBrain()
                 .getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null);

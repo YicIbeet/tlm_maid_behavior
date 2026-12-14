@@ -158,6 +158,13 @@ public final class PickupChainState {
         STATES.remove(maid.getUUID());
     }
 
+    /** 1.10.9: server stopped, so a stale window / walk target must not suppress follow. */
+    public static int clearAll() {
+        int cleared = STATES.size();
+        STATES.clear();
+        return cleared;
+    }
+
     private static State state(EntityMaid maid) {
         return STATES.computeIfAbsent(maid.getUUID(), ignored -> new State());
     }

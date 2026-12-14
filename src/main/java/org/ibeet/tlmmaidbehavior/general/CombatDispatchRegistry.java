@@ -69,4 +69,15 @@ public final class CombatDispatchRegistry<T extends CombatDispatch> {
         }
         return dispatch;
     }
+
+    /**
+     * 1.10.9: the cache is static, so a dispatcher from the old world may still be weakly
+     * reachable when the same maid UUID loads into the next world. Drop the cache instead of
+     * reusing stale target / shield / mode state.
+     */
+    public int clearAll() {
+        int cleared = this.dispatches.size();
+        this.dispatches.clear();
+        return cleared;
+    }
 }

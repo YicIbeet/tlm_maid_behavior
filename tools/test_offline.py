@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""tlm_maid_behavior 离线自检（1.10.8 中文名；不开游戏）。
+"""tlm_maid_behavior 离线自检（1.10.11 问题15 + 传送后重算；不开游戏）。
 
 1.8.2 的变化（用户 2026-11-06 实机2 反馈：再生结束后没继续扔，给真药后才扔）：
   - 根因：`findFriend` 用 `findThrowable(...) == null` 过滤候选人，只剩垃圾时永远选不到友方；
@@ -307,6 +307,7 @@ def main():
     abstract_task = read(SRC / "task" / "AbstractCombatTask.java")
     smart_dispatch = read(SRC / "smart" / "SmartCombatDispatch.java")
     smart_registry = read(SRC / "smart" / "SmartCombatRegistry.java")
+    general_registry = read(SRC / "general" / "GeneralCombatRegistry.java")
     combat_registry = read(SRC / "general" / "CombatDispatchRegistry.java")
     combat_support = read(SRC / "general" / "CombatDispatchSupport.java")
     abstract_dispatch = read(SRC / "general" / "AbstractCombatDispatch.java")
@@ -380,6 +381,7 @@ def main():
     danmaku_speed_mixin = read(SRC / "mixin" / "DanmakuSpeedMixin.java")
     projectile_speed_mixin = read(SRC / "mixin" / "ProjectileFixedSpeedMixin.java")
     trident_charge_mixin = read(SRC / "mixin" / "TridentChargeTimeMixin.java")
+    teleport_mixin = read(SRC / "mixin" / "EntityMaidTeleportMixin.java")
     mixin_json = read(RES / "tlm_maid_behavior.mixins.json")
 
     dispatch = read(SRC / "general" / "GeneralCombatDispatch.java")
@@ -423,7 +425,7 @@ def main():
 
     # 1-6 工程属性
     check("1  mod_id = tlm_maid_behavior", props.get("mod_id") == "tlm_maid_behavior", props.get("mod_id"))
-    check("2  mod_version = 1.10.8", props.get("mod_version") == "1.10.8", props.get("mod_version"))
+    check("2  mod_version = 1.10.11", props.get("mod_version") == "1.10.11", props.get("mod_version"))
     check("3  mod_name = TLM Maid Behavior", props.get("mod_name") == "TLM Maid Behavior", props.get("mod_name"))
     check("4  group = org.ibeet.tlmmaidbehavior",
           props.get("mod_group_id") == "org.ibeet.tlmmaidbehavior", props.get("mod_group_id"))
@@ -855,13 +857,14 @@ def main():
           "meal_return_enabled" in cfg
           and "movement_lease_ticks" not in cfg
           and "movement_lease_cooldown" not in cfg)
-    check("70l mixins.json 含 20 个 mixin（1.4.0 额外手 + 1.3.14 三叉戟蓄力 + 1.3.13 弹速 + 1.3.2 吃饭 lock + 1.3.0 隐藏槽 / 选弹 / 弓弹药）",
+    check("70l mixins.json 含 21 个 mixin（1.4.0 额外手 + 1.3.14 三叉戟蓄力 + 1.3.13 弹速 + 1.3.2 吃饭 lock + 1.3.0 隐藏槽 / 选弹 / 弓弹药 + 1.10.11 传送）",
           all(k in mixin_json for k in (
               "MaidFollowOwnerTaskMixin", "MaidPickupEntitiesTaskMixin", "MaidWorkMealTaskMixin",
               "MaidHealSelfTaskMixin", "MealStopGuardMixin", "MealCompleteMixin",
               "EntityMaidArrowInvoker", "EntityMaidPickupMixin",
               "EntityMaidProjectileMixin", "EntityMaidHiddenAmmoMixin",
-              "EntityMaidExtraHandMixin", "LivingEntityAccessor", "LivingEntityUpdatingUsingItemMixin",
+              "EntityMaidExtraHandMixin", "EntityMaidTeleportMixin", "LivingEntityAccessor",
+              "LivingEntityUpdatingUsingItemMixin",
               "AmmoPreferenceMixin", "TaskBowAttackAmmoMixin", "EntityMaidXpPickupMixin",
               "FixedProjectileSpeedMixin", "ProjectileFixedSpeedMixin", "DanmakuSpeedMixin",
               "TridentChargeTimeMixin"))
@@ -1763,7 +1766,7 @@ def main():
           and "WeaponModes.select" in dispatch
           and "SmartWeaponPlanner.plan" in smart_dispatch
           and len(dispatch.splitlines()) < 220
-          and len(smart_dispatch.splitlines()) < 360)
+          and len(smart_dispatch.splitlines()) < 440)
     check("71ag 1.10.2 R4：AbstractCombatTargetTask 基类 + 两个 target task 只留顺序",
           "abstract class AbstractCombatTargetTask" in abstract_target
           and "final void tick(" in abstract_target
@@ -1912,9 +1915,101 @@ def main():
           f'MOD_VERSION = "{props.get("mod_version")}"' in metadata_src
           and release_json.get("version") == props.get("mod_version")
           and release_json.get("jar") == f"build/libs/tlm_maid_behavior-{props.get('mod_version')}.jar")
+    check("71av 1.10.9：撤退状态绑定实体 + 世界实例（WeakReference）",
+          "WeakReference<EntityMaid> owner" in retreat_state
+          and "WeakReference<Level> level" in retreat_state
+          and "runtime.owner.get() != maid" in retreat_state
+          and "runtime.level.get() != maid.level()" in retreat_state
+          and "new Runtime(maid, threat)" in retreat_state
+          and "maid.level().isClientSide()" in retreat_state)
+    check("71aw 1.10.9：ServerStoppedEvent 统一清理 + 死亡清理撤退状态",
+          "ServerStoppedEvent" in events
+          and "onServerStopped" in events
+          and "CombatRetreatState.clearAll()" in events
+          and "CombatRetreatState.clear(maid)" in events
+          and "GeneralCombatRegistry.clearAll()" in events
+          and "SmartCombatRegistry.clearAll()" in events)
+    check("71ax 1.10.9：同族静态状态都有 clearAll",
+          all("clearAll()" in src for src in (
+              retreat_state, potion_assist_state, meal_lock, heal_state,
+              kite_state, chain_state))
+          and "ACTIVE.clear()" in potion_assist_state
+          and "STATES.clear()" in chain_state)
+    check("71ay 1.10.9：dispatcher 缓存可清 + 旧目标恢复校验同世界",
+          "public int clearAll()" in combat_registry
+          and "this.dispatches.clear()" in combat_registry
+          and "clearAll()" in general_registry
+          and "clearAll()" in smart_registry
+          and "lastTarget.level() != maid.level()" in combat_support)
+    check("71az 1.10.11：版本三处一致",
+          props.get("mod_version") == "1.10.11"
+          and 'MOD_VERSION = "1.10.11"' in metadata_src
+          and release_json.get("version") == "1.10.11")
+    check("71ba 1.10.10：派发 hooks 在 paused 之前的 beforeTick",
+          "protected boolean beforeTick(EntityMaid maid)" in abstract_dispatch
+          and "if (!beforeTick(maid))" in abstract_dispatch
+          and abstract_dispatch.find("if (!beforeTick(maid))")
+              > abstract_dispatch.find("protected final void tick")
+          and abstract_dispatch.find("if (paused(maid))", abstract_dispatch.find("protected final void tick"))
+              > abstract_dispatch.find("if (!beforeTick(maid))"))
+    check("71bb 1.10.10：智能战斗检测撤退结束并置一次重算",
+          "private boolean retreatWasActive" in smart_dispatch
+          and "private boolean postRetreatReplan" in smart_dispatch
+          and "retreatWasActive && !retreating" in smart_dispatch
+          and "CombatRetreatState.isActive(maid)" in smart_dispatch
+          and "this.weaponDirty = true;" in smart_dispatch)
+    check("71bc 1.10.10：等待吃饭 / 喝药 / 药水求援结束",
+          "ExtraHandState.isActive(maid)" in smart_dispatch
+          and "maid.isUsingItem() && MaidFood.isFood(maid, maid.getUseItem())" in smart_dispatch
+          and "MealLockState.isActive(maid)" in smart_dispatch
+          and "PotionAssistState.isActive(maid)" in smart_dispatch)
+    check("71bd 1.10.10：enter / exit 重置撤退重算字段 + 两条诊断日志",
+          smart_dispatch.count("this.postRetreatReplan = false;") >= 2
+          and smart_dispatch.count("this.retreatWasActive = false;") >= 2
+          and "smart post-retreat wait" in smart_dispatch
+          and "smart post-retreat replan" in smart_dispatch)
+    check("71be 1.10.10：不改既有阈值 / 配置键",
+          'defineInRange("melee_switch_range", 4.0' in cfg
+          and 'defineInRange("ranged_switch_range", 8.0' in cfg
+          and 'defineInRange("weapon_recheck_ticks", 5' in cfg)
+    check("71bf 1.10.11：目标为空不消费 pending + 200 tick 超时",
+          "REPLAN_TARGET_WAIT_TICKS = 200" in smart_dispatch
+          and "if (!this.postRetreatReplan && !this.postTeleportReplan)" in smart_dispatch
+          and "if (target == null)" in smart_dispatch
+          and "this.replanTargetSince = maid.tickCount;" in smart_dispatch
+          and "maid.tickCount - this.replanTargetSince > REPLAN_TARGET_WAIT_TICKS" in smart_dispatch
+          and "smart post-retreat wait-target" in smart_dispatch
+          and "smart post-retreat replan expired" in smart_dispatch)
+    check("71bg 1.10.11：传送 pending + 共用消费冻结",
+          "private boolean postTeleportReplan" in smart_dispatch
+          and "public void requestTeleportReplan()" in smart_dispatch
+          and "isReplanConsuming(maid)" in smart_dispatch
+          and "smart post-teleport wait item={}" in smart_dispatch
+          and "smart post-teleport replan dist={}" in smart_dispatch)
+    check("71bh 1.10.11：teleportToOwner mixin + Registry 只对智能战斗",
+          "@Mixin(EntityMaid.class)" in teleport_mixin
+          and "teleportToOwner(Lnet/minecraft/world/entity/LivingEntity;)Z" in teleport_mixin
+          and "cir.getReturnValueZ()" in teleport_mixin
+          and "SmartCombatRegistry.onMaidTeleport" in teleport_mixin
+          and "public static void onMaidTeleport(EntityMaid maid)" in smart_registry
+          and "instanceof TaskSmartCombat" in smart_registry
+          and "REGISTRY.find(maid)" in smart_registry
+          and "requestTeleportReplan()" in smart_registry
+          and "EntityMaidTeleportMixin" in mixin_json)
+    check("71bi 1.10.11：enter / exit 重置传送 pending，fields 不静态",
+          smart_dispatch.count("this.postTeleportReplan = false;") >= 3
+          and smart_dispatch.count("this.postTeleportWaitLogged = false;") >= 2
+          and "private boolean postTeleportReplan;" in smart_dispatch
+          and "static Map<" not in smart_dispatch)
+    check("71bj 1.10.11：pending 只等目标，不空放 NONE",
+          "if (target == null)" in smart_dispatch
+          and "this.postRetreatReplan = false;" in smart_dispatch
+          and "this.weaponDirty = true;" in smart_dispatch
+          and "String dist = String.format" in smart_dispatch
+          and "if (teleport)" in smart_dispatch)
     check("72 已知问题记录 1.0.1 食物归还",
           "问题 3" in known_issues and "1.0.1" in known_issues)
-    check("73 状态页有 1.1.0 ~ 1.10.8 记录",
+    check("73 状态页有 1.1.0 ~ 1.10.11 记录",
           "1.1.0" in current_state and "1.1.1" in current_state
           and "1.1.2" in current_state and "1.2.0" in current_state
           and "1.2.1" in current_state and "1.2.2" in current_state
@@ -1959,14 +2054,17 @@ def main():
           and "1.10.5" in current_state
           and "1.10.6" in current_state
           and "1.10.7" in current_state
-          and "1.10.8" in current_state)
+          and "1.10.8" in current_state
+          and "1.10.9" in current_state
+          and "1.10.10" in current_state
+          and "1.10.11" in current_state)
     check("74 需求文档已声明覆盖层删除", "覆盖层" in read(ROOT / "docs" / "需求文档.md"))
 
     jars = sorted((ROOT / "build" / "libs").glob("tlm_maid_behavior-*.jar"))
     if not jars:
         check("75 jar 已构建且含新类（未构建，跳过）", True, "skip")
         check("76 jar 不含已删除类（未构建，跳过）", True, "skip")
-        check("77 jar 名为 tlm_maid_behavior-1.10.8（未构建，跳过）", True, "skip")
+        check("77 jar 名为 tlm_maid_behavior-1.10.11（未构建，跳过）", True, "skip")
         check("78 jar 内 toml 已展开（未构建，跳过）", True, "skip")
     else:
         jar = jars[-1]
@@ -2051,6 +2149,7 @@ def main():
             "org/ibeet/tlmmaidbehavior/mixin/EntityMaidProjectileMixin.class",
             "org/ibeet/tlmmaidbehavior/mixin/EntityMaidHiddenAmmoMixin.class",
             "org/ibeet/tlmmaidbehavior/mixin/EntityMaidExtraHandMixin.class",
+            "org/ibeet/tlmmaidbehavior/mixin/EntityMaidTeleportMixin.class",
             "org/ibeet/tlmmaidbehavior/mixin/LivingEntityAccessor.class",
             "org/ibeet/tlmmaidbehavior/mixin/LivingEntityUpdatingUsingItemMixin.class",
             "org/ibeet/tlmmaidbehavior/mixin/AmmoPreferenceMixin.class",
@@ -2134,16 +2233,16 @@ def main():
         check("76 jar 不含已删除类", not present, ",".join(present))
         check("76b jar 不含 Cloth 类（compileOnly）",
               not any(n.startswith("me/shedaniel/") for n in names))
-        check("77 jar 名为 tlm_maid_behavior-1.10.8",
-              jar.name == "tlm_maid_behavior-1.10.8.jar", jar.name)
+        check("77 jar 名为 tlm_maid_behavior-1.10.11",
+              jar.name == "tlm_maid_behavior-1.10.11.jar", jar.name)
         built_toml = zf.read("META-INF/neoforge.mods.toml").decode("utf-8")
-        check("78 jar 内 toml 已展开且版本 1.10.8",
+        check("78 jar 内 toml 已展开且版本 1.10.11",
               "${" not in built_toml
               and 'modId="tlm_maid_behavior"' in built_toml
-              and 'version="1.10.8"' in built_toml
+              and 'version="1.10.11"' in built_toml
               and "车万女仆：战斗狂潮" in built_toml
               and "Maid Behavior Enhanced" in built_toml)
-        check("79 1.10.8：Mods 显示名称 = TLM Maid Behavior / 中文名 = 车万女仆：战斗狂潮",
+        check("79 1.10.11：Mods 显示名称 = TLM Maid Behavior / 中文名 = 车万女仆：战斗狂潮",
               props.get("mod_name") == "TLM Maid Behavior"
               and 'displayName="TLM Maid Behavior"' in built_toml
               and lang_zh.get("config.tlm_maid_behavior.title") == "车万女仆：战斗狂潮")

@@ -28,4 +28,9 @@ public final class GeneralCombatRegistry {
     public static void onMaidHurt(EntityMaid maid) {
         REGISTRY.onMaidHurt(maid);
     }
+
+    /** 1.10.9: drop the cached dispatcher when the server stops. */
+    public static int clearAll() {
+        return REGISTRY.clearAll();
+    }
 }

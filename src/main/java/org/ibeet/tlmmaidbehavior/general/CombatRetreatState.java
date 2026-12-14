@@ -1,11 +1,13 @@
 package org.ibeet.tlmmaidbehavior.general;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import java.lang.ref.WeakReference;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import org.ibeet.tlmmaidbehavior.config.MaidBehaviorConfig;
 import org.ibeet.tlmmaidbehavior.task.ICombatTask;
@@ -32,13 +34,28 @@ public final class CombatRetreatState {
     }
 
     public static boolean isActive(EntityMaid maid) {
-        if (maid == null || maid.isRemoved()) {
-            if (maid != null) {
-                ACTIVE.remove(maid.getUUID());
-            }
+        // The map is shared by the integrated server and client in one JVM. A client-side maid is
+        // a different entity object, so it must never be allowed to drop the server's record.
+        if (maid == null || maid.level().isClientSide()) {
             return false;
         }
-        return ACTIVE.containsKey(maid.getUUID());
+        if (maid.isRemoved()) {
+            ACTIVE.remove(maid.getUUID());
+            return false;
+        }
+        Runtime runtime = ACTIVE.get(maid.getUUID());
+        if (runtime == null) {
+            return false;
+        }
+        // 1.10.9: this map is static, so "save and quit to title" -> re-enter the world keeps the
+        // old record in the same JVM. The reloaded maid has the same UUID but is a new entity
+        // (and may live in a new Level instance); a stale record must never keep the retreat /
+        // combat dispatch latch closed.
+        if (runtime.owner.get() != maid || runtime.level.get() != maid.level()) {
+            ACTIVE.remove(maid.getUUID(), runtime);
+            return false;
+        }
+        return true;
     }
 
     /** Called from the behaviour's checkExtraStartConditions. */
@@ -80,7 +97,7 @@ public final class CombatRetreatState {
         if (threat == null) {
             return null;
         }
-        ACTIVE.put(maid.getUUID(), new Runtime(threat));
+        ACTIVE.put(maid.getUUID(), new Runtime(maid, threat));
         return threat;
     }
 
@@ -124,6 +141,26 @@ public final class CombatRetreatState {
                 now + MaidBehaviorConfig.COMBAT_RETREAT_COOLDOWN_TICKS.get());
     }
 
+    /** Death / task change: drop both the active record and any pending cooldown. */
+    public static void clear(EntityMaid maid) {
+        if (maid == null) {
+            return;
+        }
+        ACTIVE.remove(maid.getUUID());
+        COOLDOWN_UNTIL.remove(maid.getUUID());
+    }
+
+    /**
+     * 1.10.9: every record belongs to a level that no longer exists once the server stops.
+     * Clearing here also releases the strong threat references held by the old records.
+     */
+    public static int clearAll() {
+        int cleared = ACTIVE.size() + COOLDOWN_UNTIL.size();
+        ACTIVE.clear();
+        COOLDOWN_UNTIL.clear();
+        return cleared;
+    }
+
     /**
      * Nearest hostile mob whose attack target is this maid. The last attacker is included even when
      * it is outside the scan box, so a ranged attacker does not get ignored.
@@ -162,9 +199,13 @@ public final class CombatRetreatState {
     }
 
     private static final class Runtime {
+        private final WeakReference<EntityMaid> owner;
+        private final WeakReference<Level> level;
         private LivingEntity threat;
 
-        private Runtime(LivingEntity threat) {
+        private Runtime(EntityMaid maid, LivingEntity threat) {
+            this.owner = new WeakReference<>(maid);
+            this.level = new WeakReference<>(maid.level());
             this.threat = threat;
         }
     }
